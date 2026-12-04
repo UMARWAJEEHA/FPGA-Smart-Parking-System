@@ -1,138 +1,86 @@
-# FPGA Smart Parking System
+# FPGA Smart Parking Management System
 
-A high-speed parking management system implemented on FPGA using Verilog HDL. This project detects vehicles, manages slot availability, and controls gate logic using finite state machines.
+A parking controller written in Verilog for a Xilinx Spartan-3E FPGA. It combines a **9-state finite state machine** (FSM) for gate, light and slot control with a **UART (RS-232) receiver** that reads a 40-bit RFID frame and decides whether to admit a vehicle.
 
-Key Features / Highlights
-
-Detects vehicle arrival at entrance and exit
-
-Uses FSM logic for parking slot allocation
-
-Provides deterministic high-speed hardware processing
-
-Designed for FPGA boards (e.g., Spartan-3E)
-
-This gives visitors an idea of the core capabilities.
-
-## Requirements
-
-- FPGA Board: Xilinx Spartan-3E
-- HDL: Verilog
-- Tools: Xilinx ISE/ISim
-- RFID module (optional)
-
-
-# Optimized Design of a Parking Management System Using FPGA
-
-## 📘 Published Research (ICoST 2015)
-
-**Umar, W., et al.**
-*Optimized Design of a Parking Management System Using FPGA.*
-International Conference on Science and Technology (ICoST), 2015.
-
-🔗 IEEE Xplore Link: [ https://ieeexplore.ieee.org/document/7029343/ ]
-
-This work presents a high-speed, FPGA-based smart parking management system implemented using Verilog HDL on a Xilinx Spartan-3E board.
-
-
-
-## 🎥 Hardware Demonstration
-
-▶️ Watch the working hardware implementation here:  
-[(https://www.automotionparking.com/)]
-
-(System implemented and verified on Xilinx Spartan-3E FPGA board)*
-
-
-## 🚀 Key Technical Contributions
-
-### 🔹 High-Speed Processing
-- Designed using a **50 MHz clock frequency**
-- Significantly faster than traditional microcontroller-based systems
-- Deterministic hardware-level processing
-
-### 🔹 Wireless Security Integration
-- RFID authentication module
-- RF transmitter/receiver communication
-- Secure vehicle identification before gate control
-
-### 🔹 Parallel FPGA Architecture
-- Modular Verilog design
-- All modules execute within a single clock cycle
-- Efficient use of FPGA parallelism
-
-
-
-## 🧠 Finite State Machine (FSM) Design
-
-The system is built using structured FSM modeling:
-
-- Vehicle Arrival Detection
-- Slot Availability Check
-- RFID Authentication
-- Gate Control Logic
-- Exit Monitoring
-
-This structured design approach ensures reliability and deterministic control flow.
+> **Published:** W. Umar, F. Alam, and S. M. U. A. Shah, "Optimized Design of a Parking Management System Using FPGA," *2014 International Conference on Open Source Systems and Technologies (ICOSST)*, Lahore, Pakistan, pp. 192–196, IEEE. [DOI: 10.1109/ICOSST.2014.7029343](https://doi.org/10.1109/ICOSST.2014.7029343)
 
 ---
 
-## 🏗 Hardware & Simulation Gallery
+## System overview
 
-### 🔹 RTL View
-![RTL View](docs/RTL.pdf)
+![System flowchart](docs/system_flowchart.png)
 
-### 🔹 FSM State Transition Diagram
-![FSM Diagram](docs/FSM.jpeg)
+| Block | Function |
+|---|---|
+| **UART receiver** | 4-state FSM (ready → start bit → data bits → stop bit). It samples `RS232_DCE_RXD` at 19,200 baud from a 50 MHz clock (2,604 clocks per bit) and shifts in a 40-bit RFID frame. |
+| **Parking control FSM** | States S0–S8. It checks the RFID code, checks free slots using IR sensors `ir1–ir3`, drives the traffic lights and runs the gate motor clockwise or counter-clockwise using limit switches. |
+| **I/O** | 4 IR sensors, 2 switches, 4 lights, 3 slot indicators and 2 motor-direction outputs (active-low). |
 
+## FSM design
 
-### 🔹 FSM Algorithum
-![FSM Diagram](docs/aLGORITHUM-FIMITE-STATE-MECHINE.jpeg)
+![FSM state diagram](docs/fsm_state_diagram.png)
 
----
+| State | Meaning | Output |
+|---|---|---|
+| S0 | Idle, waiting for a vehicle (`ir0`) | all off |
+| S1 | Vehicle present, waiting for an RFID frame | orange on |
+| S2 | Unknown ID, access denied | red on |
+| S3 | Valid ID, check for free slots | green if space |
+| S4 | Lot full | yellow on, show slot status |
+| S5 | Space available | green on, show slot status |
+| S6 | Opening the gate | `motor_cw` on |
+| S7 | Gate open, vehicle passing | motor off |
+| S8 | Closing the gate | `motor_ccw` on |
 
-## 🔬 Technical Stack
+## Simulation
 
-- Verilog HDL
-- Xilinx ISE
-- ISim Simulator
-- Xilinx Spartan-3E FPGA
-- RFID Modules
-- RF Transmitter/Receiver Modules
+The testbench sends a complete 40-bit RFID frame bit by bit over the UART line, at the real baud timing. The receiver collects `receive_data = 93872914`, which the FSM treats as an **unknown ID**. The FSM goes S1 → S2 (red light), and returns to idle (S0) when the vehicle leaves.
 
----
+![Simulation waveform](docs/simulation_waveform.png)
 
-## 🌱 Future Work
+### Run it yourself
 
-The ASMD (Algorithmic State Machine Diagram) methodology used in this design can be extended toward:
+The simulation uses the free [Icarus Verilog](https://steveicarus.github.io/iverilog/) simulator. It was originally verified in Xilinx ISim.
 
-- Modeling biological neural pathways
-- Neuropathic-inspired hardware architectures
-- Event-driven parallel processing systems
-- FPGA-based neuromorphic accelerators
+```bash
+cd sim
+iverilog -g2005 -o sim.out ../src/smart_parking_top.v tb_smart_parking.v
+vvp sim.out          # prints: Final state=S0  receive_data=93872914
+gtkwave tb_smart_parking.vcd   # optional: view the waveform
+```
 
----
+## Hardware
 
-## 👩‍💻 Author
+- **Board:** Xilinx Spartan-3E, 50 MHz oscillator
+- **Tools:** Xilinx ISE, ISim
+- **Peripherals:** RFID reader with RF transmitter/receiver link to the RS-232 port, IR obstacle sensors, DC gate motor with limit switch
 
-**Wajeeha Umar**  
-Master of Engineering – Microsystem Design  
-Specializing in FPGA-based digital logic and FSM modeling.  
-Interested in the intersection of hardware parallelism and neuropathic system architectures.
+<!-- TODO (Wajeeha): add a photo of the working board here: ![Hardware](docs/hardware_photo.jpg) -->
+<!-- TODO (Wajeeha): add the ISE synthesis summary (slices, LUTs, flip-flops, max frequency) as a table here -->
 
+## Repository structure
 
+```
+src/smart_parking_top.v   top-level design (UART receiver + parking FSM)
+sim/tb_smart_parking.v    testbench (RFID frame over UART, sensor sequence)
+docs/                     FSM diagram, flowchart, simulation waveform
+```
 
-## 📊 Project Presentation
+## Known limitations and planned improvements
 
-Download the full PowerPoint presentation here:
+When I reviewed this 2014 design again, I found several things to improve:
 
-[Download PPT](FPGA_Presentation.pptx)
+1. **Slot counting:** `space = ir1 + ir2 + ir3` is assigned to a 1-bit wire, so only the lowest bit of the sum is kept. A 2-bit wire, or `&{ir1, ir2, ir3}` to mean "lot full", would make the check correct.
+2. **Latches:** the output `always @(state)` block does not assign every output in every state (for example S2 and S6–S8). Synthesis therefore infers latches. Assigning default values at the top of the block would remove them.
+3. **Hard-coded IDs:** valid RFID codes are fixed constants. A small register file or BRAM lookup table would allow updating cards.
+4. **Unused input:** the `id` port is declared but not used.
 
+## Future direction
 
-📊 View Presentation Online:  
-[View PPT]
-https://docs.google.com/presentation/d/1JvyinaMvLk1TPMsPpXOavcKaj_DhbBsD/edit?slide=id.p13#slide=id.p13
+This project is where my interest in **event-driven hardware** began: the FSM reacts to sensor events rather than running a fixed program. I am now applying the same ideas to **neuromorphic hardware**, such as spiking neurons on FPGAs. See [Energy-efficient-fpga-snn](https://github.com/UMARWAJEEHA/Energy-efficient-fpga-snn) and [Neuromorphic-notes](https://github.com/UMARWAJEEHA/Neuromorphic-notes).
 
+## Author
 
-📊 View full paper Online:  
-chrome-extension://efaidnbmnnnibpcajpcglclefindmkaj/https://drive.usercontent.google.com/download?id=1H5Bs1-ifYgVuP_oLtR4ND7HwXJcmUP8v&authuser=0&acrobatPromotionSource=gdrive_chrome-list
+**Wajeeha Umar**, Master of Engineering in Microsystem Design
+FPGA digital design · FSM modeling · neuromorphic hardware
+[GitHub](https://github.com/UMARWAJEEHA)
